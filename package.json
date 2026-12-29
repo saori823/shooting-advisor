@@ -1,0 +1,10 @@
+{
+  "name": "shooting-advisor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes http-server public -p 5173 -c-1",
+    "test": "node --test"
+  }
+}
