@@ -19,12 +19,17 @@ function rollRule({ mode, roll, rollValid }) {
   return null;
 }
 
+/** mode.pitchHint があれば、案内文に短い補足として添える */
+function withPitchHint(text, mode) {
+  return mode.pitchHint ? `${text}（${mode.pitchHint}）` : text;
+}
+
 function pitchRule({ mode, pitch }) {
   if (pitch < mode.pitch.min) {
-    return { id: 'pitch-up', axis: 'pitch', text: 'カメラを少し上に向けてください' };
+    return { id: 'pitch-up', axis: 'pitch', text: withPitchHint('カメラを少し上に向けてください', mode) };
   }
   if (pitch > mode.pitch.max) {
-    return { id: 'pitch-down', axis: 'pitch', text: 'カメラを少し下に向けてください' };
+    return { id: 'pitch-down', axis: 'pitch', text: withPitchHint('カメラを少し下に向けてください', mode) };
   }
   return null;
 }

@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 
 export const el = {
   video: $('video'), start: $('start'), shutter: $('shutter'), debugToggle: $('debug-toggle'),
+  modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
 };
 const overlay = $('overlay');
 const level = $('level');
@@ -47,6 +48,10 @@ export function render({ advice, roll, pitch, rollValid, raw, mode }) {
 // 毎フレーム書き換えると読み上げが繰り返されるため、変化時のみ更新する
 function setAdviceText(text) {
   if (adviceEl.textContent !== text) adviceEl.textContent = text;
+}
+
+export function setActiveMode(modeKey) {
+  el.modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === modeKey)));
 }
 
 export function toggleDebug() {

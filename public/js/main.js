@@ -6,10 +6,12 @@ import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
 import { getLatestOrientation, startSensor } from './sensor.js';
 import * as ui from './ui.js';
 
-const mode = MODES[DEFAULT_MODE];
+let mode = MODES[DEFAULT_MODE];
 const smooth = createVectorSmoother(SENSOR.smoothingMs);
-const stabilize = createAdviceStabilizer(ADVICE.holdMs);
+let stabilize = createAdviceStabilizer(ADVICE.holdMs);
 let startedAt = 0;
+
+ui.setActiveMode(DEFAULT_MODE);
 
 function tick(now) {
   requestAnimationFrame(tick);
@@ -69,6 +71,16 @@ ui.el.shutter.addEventListener('click', async () => {
 });
 
 ui.el.debugToggle.addEventListener('click', ui.toggleDebug);
+
+ui.el.modeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = MODES[btn.dataset.mode];
+    if (!next || next === mode) return;
+    mode = next;
+    stabilize = createAdviceStabilizer(ADVICE.holdMs); // モード切替は即座に反映する(チラつき防止のホールドは適用しない)
+    ui.setActiveMode(btn.dataset.mode);
+  });
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;

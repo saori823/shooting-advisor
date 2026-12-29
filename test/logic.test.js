@@ -40,6 +40,15 @@ test('アドバイスの優先順位と境界', () => {
   assert.equal(id(90, -85, false), 'pitch-up'); // ロール不定ならピッチを案内
 });
 
+test('バストアップモード: 目標範囲とヒント文言の切り替え', () => {
+  const advice = (pitch) => getAdvice({ mode: MODES.bustUp, roll: 0, pitch, rollValid: true });
+  assert.equal(advice(-8.1).id, 'pitch-up');
+  assert.match(advice(-8.1).text, /小顔に見える角度です/);
+  assert.equal(advice(0.1).id, 'pitch-down');
+  assert.match(advice(0.1).text, /小顔に見える角度です/);
+  assert.equal(advice(-4).id, 'ok');
+});
+
 test('平滑化: 時定数で約63%追従し、フレームレートに依存しない', () => {
   const run = (step) => {
     const s = createVectorSmoother(150);

@@ -12,7 +12,13 @@ export const MODES = {
     roll: { min: -2, max: 2 },
     pitch: { min: 5, max: 12 },
   },
-  // 例) bustUp: { label: 'バストアップ', roll: { min: -2, max: 2 }, pitch: { min: -8, max: 0 } },
+  bustUp: {
+    label: 'バストアップ',
+    roll: { min: -2, max: 2 },
+    pitch: { min: -8, max: 0 },
+    /** ピッチ案内に添える短い補足 */
+    pitchHint: '小顔に見える角度です',
+  },
 };
 
 export const DEFAULT_MODE = 'fullBody';
