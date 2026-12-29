@@ -5,12 +5,28 @@
  *   pitch: カメラが上向き(アオリ)が +、下向き(俯瞰)が -、垂直が 0
  */
 
-/** 撮影モードごとの目標角度。モードはここに追加する */
+/**
+ * 撮影モードごとの目標角度・構図。モードはここに追加する。
+ * composition の単位はすべて画面に対する比率(0.0〜1.0、プレビューの可視範囲が基準)。
+ *   topMargin   : 頭頂部の画面上端からの余白
+ *   bottomMargin: 足元の画面下端からの余白(全身モードのみ)
+ *   heightRatio : 被写体の高さの占有率(全身=頭〜足首 / バストアップ=頭〜肩)
+ */
 export const MODES = {
   fullBody: {
     label: '全身',
     roll: { min: -2, max: 2 },
     pitch: { min: 5, max: 12 },
+    composition: {
+      /** これを下回る、または検出不可なら足元が見切れている可能性が高い */
+      bottomMarginMin: 0.02,
+      /** これを超えると足元の余白が広すぎる */
+      bottomMarginMax: 0.12,
+      /** これを超えると人物が大きすぎる(全身が収まっていない) */
+      heightRatioMax: 0.88,
+      /** これを下回ると人物が小さすぎる(遠すぎる) */
+      heightRatioMin: 0.55,
+    },
   },
   bustUp: {
     label: 'バストアップ',
@@ -18,6 +34,12 @@ export const MODES = {
     pitch: { min: -8, max: 0 },
     /** ピッチ案内に添える短い補足 */
     pitchHint: '小顔に見える角度です',
+    composition: {
+      /** これを下回る、または検出不可なら頭上の余白が足りない */
+      topMarginMin: 0.05,
+      /** これを下回ると顔・肩が小さすぎる(遠すぎる) */
+      heightRatioMin: 0.35,
+    },
   },
 };
 
@@ -48,4 +70,19 @@ export const PHOTO = {
   quality: 0.95,
   /** true: 画面に見えている範囲だけ保存 / false: カメラ映像の全範囲を保存 */
   cropToPreview: true,
+};
+
+export const POSE = {
+  /** MediaPipe Tasks Vision (ビルド不要、CDNからESモジュールとして読み込む) */
+  wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+  modelUrl:
+    'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task',
+  /** 推論を間引く最小間隔[ms]。requestAnimationFrameごとではなくこの間隔でしか実行しない */
+  inferenceIntervalMs: 150,
+  /** これを下回るランドマークは「見えていない」として扱う */
+  visibilityThreshold: 0.5,
+  /** 顎が上がっている(見上げている)と判定する、耳の中心と鼻のy差のしきい値 */
+  chinUpThreshold: 0.03,
+  /** 両肩がほぼ水平とみなすy差のしきい値(これ未満ならほぼ水平) */
+  shoulderLevelMax: 0.015,
 };

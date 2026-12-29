@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 export const el = {
   video: $('video'), start: $('start'), shutter: $('shutter'), debugToggle: $('debug-toggle'),
   modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
+  poseCanvas: $('pose-canvas'),
 };
 const overlay = $('overlay');
 const level = $('level');
@@ -28,7 +29,7 @@ export function renderMessage(text) {
   overlay.classList.remove('is-ok');
 }
 
-export function render({ advice, roll, pitch, rollValid, raw, mode }) {
+export function render({ advice, roll, pitch, rollValid, raw, mode, composition }) {
   setAdviceText(advice.text);
   overlay.classList.toggle('is-ok', advice.id === 'ok');
   level.hidden = !rollValid;
@@ -37,11 +38,15 @@ export function render({ advice, roll, pitch, rollValid, raw, mode }) {
   levelCurrent.style.transform = `rotate(${(-roll).toFixed(2)}deg)`;
 
   if (!debug.hidden) {
-    const f = (n) => n.toFixed(1).replace(/^-0\.0$/, '0.0').padStart(6);
+    const f = (n) => (n === null || n === undefined ? '   ---' : n.toFixed(1).replace(/^-0\.0$/, '0.0').padStart(6));
+    const pct = (n) => (n === null || n === undefined ? ' ---' : `${Math.round(n * 100)}`.padStart(4));
+    const bool = (b) => (b === null || b === undefined ? '---' : b ? 'yes' : 'no');
     debug.textContent =
       `ロール ${rollValid ? f(roll) : '   ---'}° (${mode.roll.min}〜${mode.roll.max})\n` +
       `ピッチ ${f(pitch)}° (${mode.pitch.min}〜${mode.pitch.max})\n` +
-      `生値 β${f(raw.beta)} γ${f(raw.gamma)}`;
+      `生値 β${f(raw.beta)} γ${f(raw.gamma)}\n` +
+      `人物 ${bool(composition?.hasPerson)}  上余白${pct(composition?.topMargin)}%  下余白${pct(composition?.bottomMargin)}%\n` +
+      `占有率${pct(composition?.heightRatio)}%  肩傾き${f(composition && composition.shoulderTilt !== null ? composition.shoulderTilt * 100 : null)}  顎上${bool(composition?.chinUp)}`;
   }
 }
 
@@ -56,6 +61,7 @@ export function setActiveMode(modeKey) {
 
 export function toggleDebug() {
   debug.hidden = !debug.hidden;
+  el.poseCanvas.hidden = debug.hidden; // 骨格の描画も同じトグルで連動させる
   el.debugToggle.setAttribute('aria-pressed', String(!debug.hidden));
 }
 
