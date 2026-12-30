@@ -6,12 +6,12 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #000; color: #fff; }
-body { font-family: system-ui, "Noto Sans JP", sans-serif; overscroll-behavior: none; }
+body { font-family: system-ui, "Noto Sans JP", sans-serif; overscroll-behavior: none; touch-action: none; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 
 #app { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
-#video { width: 100%; height: 100%; object-fit: cover; display: block; }
+#video { width: 100%; height: 100%; object-fit: cover; display: block; touch-action: none; transform-origin: center; }
 #overlay { position: absolute; inset: 0; pointer-events: none; --state: var(--adjust); }
 #overlay.is-ok { --state: var(--ok); }
 #overlay button { pointer-events: auto; }
@@ -41,6 +41,18 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
   border: 0; border-radius: 999px; background: transparent; color: #fff; font-size: 13px; font-weight: 700;
 }
 #mode-switch button[aria-pressed="true"] { background: #fff; color: #000; }
+
+#zoom-switch {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 232px);
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--panel); border-radius: 999px;
+}
+#zoom-switch button {
+  min-width: 56px; min-height: 36px; padding: 0 10px;
+  border: 0; border-radius: 999px; background: transparent; color: #fff; font-size: 12px; font-weight: 700;
+}
+#zoom-switch button[aria-pressed="true"] { background: #fff; color: #000; }
 
 /* 水準器: 白の破線=目標の水平線 / 色付き実線=実際の水平方向 */
 #level { position: absolute; left: 14%; right: 14%; top: 50%; height: 0; }

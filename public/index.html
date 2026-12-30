@@ -2,7 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- ピンチズームは自前のズーム機能で処理するため、ブラウザ標準のページ拡大は無効化する -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <title>全身写真アドバイスカメラ</title>
   <link rel="icon" href="data:,">
@@ -21,6 +22,12 @@
       <div id="mode-switch" role="group" aria-label="撮影モード">
         <button type="button" data-mode="fullBody" aria-pressed="true">全身</button>
         <button type="button" data-mode="bustUp" aria-pressed="false">バストアップ</button>
+      </div>
+
+      <div id="zoom-switch" role="group" aria-label="ズーム倍率">
+        <button type="button" data-zoom="1" aria-pressed="true">1.0x</button>
+        <button type="button" data-zoom="1.5" aria-pressed="false">1.5x</button>
+        <button type="button" data-zoom="2" aria-pressed="false">2.0x</button>
       </div>
 
       <div id="level" aria-hidden="true">

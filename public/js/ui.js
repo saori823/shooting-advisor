@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 export const el = {
   video: $('video'), start: $('start'), shutter: $('shutter'), debugToggle: $('debug-toggle'),
   modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
+  zoomButtons: Array.from(document.querySelectorAll('#zoom-switch button')),
   poseCanvas: $('pose-canvas'),
 };
 const overlay = $('overlay');
@@ -29,7 +30,7 @@ export function renderMessage(text) {
   overlay.classList.remove('is-ok');
 }
 
-export function render({ advice, roll, pitch, rollValid, raw, mode, composition }) {
+export function render({ advice, roll, pitch, rollValid, raw, mode, composition, zoom }) {
   setAdviceText(advice.text);
   overlay.classList.toggle('is-ok', advice.id === 'ok');
   level.hidden = !rollValid;
@@ -46,7 +47,8 @@ export function render({ advice, roll, pitch, rollValid, raw, mode, composition 
       `ピッチ ${f(pitch)}° (${mode.pitch.min}〜${mode.pitch.max})\n` +
       `生値 β${f(raw.beta)} γ${f(raw.gamma)}\n` +
       `人物 ${bool(composition?.hasPerson)}  上余白${pct(composition?.topMargin)}%  下余白${pct(composition?.bottomMargin)}%\n` +
-      `占有率${pct(composition?.heightRatio)}%  肩傾き${f(composition && composition.shoulderTilt !== null ? composition.shoulderTilt * 100 : null)}  顎上${bool(composition?.chinUp)}`;
+      `占有率${pct(composition?.heightRatio)}%  肩傾き${f(composition && composition.shoulderTilt !== null ? composition.shoulderTilt * 100 : null)}  顎上${bool(composition?.chinUp)}\n` +
+      `ズーム ${zoom.toFixed(2)}x`;
   }
 }
 
@@ -57,6 +59,11 @@ function setAdviceText(text) {
 
 export function setActiveMode(modeKey) {
   el.modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === modeKey)));
+}
+
+/** ピンチ操作で連続的に変わるため、プリセットに近い値のときだけボタンを選択状態にする */
+export function setActiveZoom(zoom) {
+  el.zoomButtons.forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.zoom) - zoom) < 0.01)));
 }
 
 export function toggleDebug() {

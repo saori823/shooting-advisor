@@ -47,13 +47,22 @@ export function visibleRect(videoW, videoH, viewW, viewH) {
   return { x: Math.round((videoW - w) / 2), y: Math.round((videoH - h) / 2), w, h };
 }
 
+/** 中央基準でズームした可視範囲を返す(パンはしない。zoom<=1ならそのまま) */
+export function zoomRect(rect, zoom) {
+  if (zoom <= 1) return rect;
+  const w = rect.w / zoom;
+  const h = rect.h / zoom;
+  return { x: rect.x + (rect.w - w) / 2, y: rect.y + (rect.h - h) / 2, w, h };
+}
+
 /** 現在の映像フレームだけを画像にする(オーバーレイは DOM なので含まれない) */
-export function capturePhoto(video) {
+export function capturePhoto(video, zoom = 1) {
   const { videoWidth: vw, videoHeight: vh } = video;
   if (!vw || !vh) return Promise.reject(new Error('video is not ready'));
-  const r = PHOTO.cropToPreview
+  const base = PHOTO.cropToPreview
     ? visibleRect(vw, vh, video.clientWidth, video.clientHeight)
     : { x: 0, y: 0, w: vw, h: vh };
+  const r = zoomRect(base, zoom);
 
   const canvas = document.createElement('canvas');
   canvas.width = r.w;

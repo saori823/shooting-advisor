@@ -72,6 +72,14 @@ export const PHOTO = {
   cropToPreview: true,
 };
 
+export const ZOOM = {
+  /** 1.0x未満は物理レンズ切替なしでは不可能なため、最小値は1.0に固定 */
+  min: 1,
+  max: 3,
+  /** ボタンで選べるプリセット(ピンチ操作ではmin〜maxの間を連続的に調整できる) */
+  presets: [1, 1.5, 2],
+};
+
 export const POSE = {
   /** MediaPipe Tasks Vision (ビルド不要、CDNからESモジュールとして読み込む) */
   wasmUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',

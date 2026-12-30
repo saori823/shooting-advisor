@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anglesFromUp, createVectorSmoother, upVector } from '../public/js/orientation.js';
 import { createAdviceStabilizer, getAdvice } from '../public/js/advice.js';
-import { visibleRect } from '../public/js/camera.js';
+import { visibleRect, zoomRect } from '../public/js/camera.js';
 import { analyzeComposition } from '../public/js/composition.js';
 import { MODES } from '../public/js/config.js';
+import { zoomFromPinch } from '../public/js/zoom.js';
 
 /** index: {x, y, visibility} の形でランドマークを組み立てる(他は未検出扱い) */
 const landmarks = (points) => {
@@ -174,4 +175,22 @@ test('表示の切り替えは holdMs 継続後', () => {
 test('表示範囲の切り抜き', () => {
   assert.deepEqual(visibleRect(1080, 1920, 360, 800), { x: 108, y: 0, w: 864, h: 1920 });
   assert.deepEqual(visibleRect(1920, 1080, 540, 1080), { x: 690, y: 0, w: 540, h: 1080 });
+});
+
+test('ズーム範囲: 中央基準でパンしない', () => {
+  const rect = { x: 100, y: 0, w: 800, h: 1920 };
+  assert.deepEqual(zoomRect(rect, 1), rect); // 等倍はそのまま
+  const z2 = zoomRect(rect, 2);
+  near(z2.w, 400);
+  near(z2.h, 960);
+  near(z2.x, 300); // 100 + (800-400)/2
+  near(z2.y, 480); // 0 + (1920-960)/2
+});
+
+test('ピンチズームの倍率計算: 範囲にクランプされる', () => {
+  const range = { min: 1, max: 3 };
+  assert.equal(zoomFromPinch(1, 100, 100, range), 1); // 指の間隔が変わらなければ変化なし
+  near(zoomFromPinch(1, 100, 200, range), 2); // 間隔2倍 → ズーム2倍
+  assert.equal(zoomFromPinch(1, 100, 1000, range), 3); // 上限クランプ
+  assert.equal(zoomFromPinch(2, 100, 10, range), 1); // 下限クランプ
 });

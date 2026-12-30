@@ -1,20 +1,35 @@
-/** 各モジュールをつなぐ: センサ → 平滑化 → 角度 → 判定 → 表示 (+骨格検出 → 構図) */
-import { ADVICE, DEFAULT_MODE, MODES, SENSOR } from './config.js';
+/** 各モジュールをつなぐ: センサ → 平滑化 → 角度 → 判定 → 表示 (+骨格検出 → 構図 / ピンチ → ズーム) */
+import { ADVICE, DEFAULT_MODE, MODES, SENSOR, ZOOM } from './config.js';
 import { createAdviceStabilizer, getAdvice } from './advice.js';
-import { cameraErrorMessage, capturePhoto, downloadPhoto, resumeCamera, startCamera, visibleRect } from './camera.js';
+import { cameraErrorMessage, capturePhoto, downloadPhoto, resumeCamera, startCamera, visibleRect, zoomRect } from './camera.js';
 import { analyzeComposition } from './composition.js';
 import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
 import { drawDebugOverlay, getLatestLandmarks, loadPoseLandmarker, pollPose } from './pose.js';
 import { getLatestOrientation, startSensor } from './sensor.js';
 import * as ui from './ui.js';
+import { enablePinchZoom } from './zoom.js';
 
 let modeKey = DEFAULT_MODE;
 let mode = MODES[modeKey];
 const smooth = createVectorSmoother(SENSOR.smoothingMs);
 let stabilize = createAdviceStabilizer(ADVICE.holdMs);
 let startedAt = 0;
+let zoom = ZOOM.min;
 
 ui.setActiveMode(modeKey);
+ui.setActiveZoom(zoom);
+
+/** ズームはvideo要素自体を中央基準で拡大するだけ(パンなし)。オーバーレイはvideoの兄弟要素なので動かない */
+function applyZoom(z) {
+  zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, z));
+  ui.el.video.style.transform = zoom > 1 ? `scale(${zoom})` : '';
+  ui.setActiveZoom(zoom);
+}
+
+ui.el.zoomButtons.forEach((btn) => {
+  btn.addEventListener('click', () => applyZoom(Number(btn.dataset.zoom)));
+});
+enablePinchZoom(ui.el.video, ZOOM, () => zoom, applyZoom);
 
 // 骨格検出は任意の拡張機能として扱う: 読み込みはカメラ・センサの起動を待たず裏で進め、
 // 失敗したり間に合わなくても、傾きガイドだけで引き続き使えるようにする。
@@ -36,7 +51,8 @@ function computeComposition(now) {
 
   pollPose(video, now);
   const landmarks = getLatestLandmarks();
-  const rect = visibleRect(vw, vh, video.clientWidth, video.clientHeight);
+  // 画面に実際に見えている範囲(ズーム込み)に合わせて座標を解釈する
+  const rect = zoomRect(visibleRect(vw, vh, video.clientWidth, video.clientHeight), zoom);
 
   if (!ui.el.poseCanvas.hidden) drawDebugOverlay(ui.el.poseCanvas, landmarks, vw, vh, rect);
 
@@ -57,7 +73,7 @@ function tick(now) {
   const rollValid = Math.abs(pitch) <= SENSOR.rollValidMaxPitch;
   const composition = computeComposition(now);
   const advice = stabilize(getAdvice({ mode, modeKey, roll, pitch, rollValid, ...composition }), now);
-  ui.render({ advice, roll, pitch, rollValid, raw, mode, composition });
+  ui.render({ advice, roll, pitch, rollValid, raw, mode, composition, zoom });
 }
 
 /** 縦向きに固定する(固定には全画面表示が必要)。できない環境ではそのまま続ける */
@@ -89,7 +105,7 @@ ui.el.start.addEventListener('click', async () => {
 ui.el.shutter.addEventListener('click', async () => {
   ui.el.shutter.disabled = true;
   try {
-    const photo = capturePhoto(ui.el.video);
+    const photo = capturePhoto(ui.el.video, zoom);
     ui.flash();
     downloadPhoto(await photo);
     ui.showToast('写真を保存します');
