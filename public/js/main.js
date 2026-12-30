@@ -7,7 +7,7 @@ import {
 } from './camera.js';
 import { analyzeComposition } from './composition.js';
 import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
-import { drawDebugOverlay, getLatestLandmarks, loadPoseLandmarker, pollPose } from './pose.js';
+import { getLatestLandmarks, loadPoseLandmarker, pollPose } from './pose.js';
 import { getLatestOrientation, startSensor } from './sensor.js';
 import * as ui from './ui.js';
 import { enablePinchZoom } from './zoom.js';
@@ -78,8 +78,6 @@ function computeComposition(now) {
   const landmarks = getLatestLandmarks();
   // 画面に実際に見えている範囲(ズーム込み)に合わせて座標を解釈する
   const rect = zoomRect(visibleRect(vw, vh, video.clientWidth, video.clientHeight), zoom);
-
-  if (!ui.el.poseCanvas.hidden) drawDebugOverlay(ui.el.poseCanvas, landmarks, vw, vh, rect);
 
   return analyzeComposition(landmarks, vw, vh, rect, modeKey);
 }

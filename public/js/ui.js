@@ -6,7 +6,6 @@ export const el = {
   modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
   zoomButtons: Array.from(document.querySelectorAll('#zoom-switch button')),
   lensSwitch: $('lens-switch'),
-  poseCanvas: $('pose-canvas'),
 };
 const overlay = $('overlay');
 const level = $('level');
@@ -100,7 +99,6 @@ export function setActiveLens(cameras, activeDeviceId) {
 
 export function toggleDebug() {
   debug.hidden = !debug.hidden;
-  el.poseCanvas.hidden = debug.hidden; // 骨格の描画も同じトグルで連動させる
   el.debugToggle.setAttribute('aria-pressed', String(!debug.hidden));
 }
 
