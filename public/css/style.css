@@ -54,6 +54,25 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 }
 #zoom-switch button[aria-pressed="true"] { background: #fff; color: #000; }
 
+#lens-switch {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 284px);
+  display: flex; gap: 4px; padding: 4px;
+  background: var(--panel); border-radius: 999px;
+}
+#lens-switch button {
+  min-width: 40px; min-height: 36px; padding: 0 10px;
+  border: 0; border-radius: 999px; background: transparent; color: #fff; font-size: 12px; font-weight: 700;
+}
+#lens-switch button[aria-pressed="true"] { background: #fff; color: #000; }
+
+#lens-label {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 324px);
+  padding: 4px 10px; border-radius: 8px; background: var(--panel);
+  font-size: 11px; white-space: nowrap; max-width: 80vw; overflow: hidden; text-overflow: ellipsis;
+}
+
 /* 水準器: 白の破線=目標の水平線 / 色付き実線=実際の水平方向 */
 #level { position: absolute; left: 14%; right: 14%; top: 50%; height: 0; }
 #level > div { position: absolute; left: 0; right: 0; filter: drop-shadow(0 0 2px rgb(0 0 0 / .8)); }

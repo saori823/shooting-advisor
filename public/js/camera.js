@@ -1,19 +1,45 @@
 import { CAMERA, PHOTO } from './config.js';
 
+/** 既存のストリームを止めてから、指定の制約で新しいストリームに差し替える */
+async function replaceStream(video, videoConstraints) {
+  video.srcObject?.getTracks().forEach((t) => t.stop());
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+  await video.play();
+}
+
 export async function startCamera(video) {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new DOMException('getUserMedia is unavailable', 'InsecureContextError');
   }
-  video.srcObject?.getTracks().forEach((t) => t.stop());
-  video.srcObject = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: CAMERA.width },
-      height: { ideal: CAMERA.height },
-    },
+  await replaceStream(video, {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: CAMERA.width },
+    height: { ideal: CAMERA.height },
   });
-  await video.play();
+}
+
+/** 指定のdeviceId(超広角など別レンズ)に切り替える。許可はstartCameraで取得済みの前提 */
+export async function switchCamera(video, deviceId) {
+  await replaceStream(video, {
+    deviceId: { exact: deviceId },
+    width: { ideal: CAMERA.width },
+    height: { ideal: CAMERA.height },
+  });
+}
+
+/** 現在のストリームが使っているdeviceId(切り替え候補の選択状態表示に使う) */
+export function currentDeviceId(video) {
+  return video.srcObject?.getVideoTracks()[0]?.getSettings().deviceId ?? null;
+}
+
+/**
+ * 背面カメラ(ラベルに front を含まないもの)を列挙する。
+ * ラベルは permission 許可後でないと取得できないため、startCamera成功後に呼ぶこと。
+ */
+export async function listRearCameras() {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices.filter((d) => d.kind === 'videoinput' && !/front/i.test(d.label));
 }
 
 /** 他アプリから戻ったときなど、映像が止まっていたら再開する */

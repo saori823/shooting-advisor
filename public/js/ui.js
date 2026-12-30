@@ -5,6 +5,7 @@ export const el = {
   video: $('video'), start: $('start'), shutter: $('shutter'), debugToggle: $('debug-toggle'),
   modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
   zoomButtons: Array.from(document.querySelectorAll('#zoom-switch button')),
+  lensSwitch: $('lens-switch'),
   poseCanvas: $('pose-canvas'),
 };
 const overlay = $('overlay');
@@ -13,6 +14,7 @@ const levelCurrent = $('level-current');
 const adviceEl = $('advice');
 const debug = $('debug');
 const toast = $('toast');
+const lensLabel = $('lens-label');
 
 export function showCameraScreen() {
   $('start-screen').hidden = true;
@@ -64,6 +66,36 @@ export function setActiveMode(modeKey) {
 /** ピンチ操作で連続的に変わるため、プリセットに近い値のときだけボタンを選択状態にする */
 export function setActiveZoom(zoom) {
   el.zoomButtons.forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.zoom) - zoom) < 0.01)));
+}
+
+/** 背面カメラが2台以上あるときだけ、C0/C1/... のチップを表示する */
+export function setLensOptions(cameras, activeDeviceId) {
+  el.lensSwitch.innerHTML = '';
+  const show = cameras.length >= 2;
+  el.lensSwitch.hidden = !show;
+  if (!show) {
+    lensLabel.hidden = true;
+    el.lensButtons = [];
+    return;
+  }
+  el.lensButtons = cameras.map((cam, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.deviceId = cam.deviceId;
+    btn.textContent = `C${i}`;
+    btn.setAttribute('aria-pressed', String(cam.deviceId === activeDeviceId));
+    el.lensSwitch.appendChild(btn);
+    return btn;
+  });
+  setActiveLens(cameras, activeDeviceId);
+}
+
+/** デバッグ用に、現在選択中のレンズの生ラベルを表示する */
+export function setActiveLens(cameras, activeDeviceId) {
+  el.lensButtons?.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deviceId === activeDeviceId)));
+  const active = cameras.find((c) => c.deviceId === activeDeviceId);
+  lensLabel.hidden = !active;
+  if (active) lensLabel.textContent = active.label || '(ラベルなし)';
 }
 
 export function toggleDebug() {

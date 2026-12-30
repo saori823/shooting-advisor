@@ -30,6 +30,10 @@
         <button type="button" data-zoom="2" aria-pressed="false">2.0x</button>
       </div>
 
+      <!-- 背面カメラが2台以上見つかったときだけ main.js が表示する -->
+      <div id="lens-switch" role="group" aria-label="レンズ切替" hidden></div>
+      <p id="lens-label" hidden></p>
+
       <div id="level" aria-hidden="true">
         <div id="level-target"></div>
         <div id="level-current"></div>

@@ -1,7 +1,10 @@
 /** 各モジュールをつなぐ: センサ → 平滑化 → 角度 → 判定 → 表示 (+骨格検出 → 構図 / ピンチ → ズーム) */
 import { ADVICE, DEFAULT_MODE, MODES, SENSOR, ZOOM } from './config.js';
 import { createAdviceStabilizer, getAdvice } from './advice.js';
-import { cameraErrorMessage, capturePhoto, downloadPhoto, resumeCamera, startCamera, visibleRect, zoomRect } from './camera.js';
+import {
+  cameraErrorMessage, capturePhoto, currentDeviceId, downloadPhoto, listRearCameras,
+  resumeCamera, startCamera, switchCamera, visibleRect, zoomRect,
+} from './camera.js';
 import { analyzeComposition } from './composition.js';
 import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
 import { drawDebugOverlay, getLatestLandmarks, loadPoseLandmarker, pollPose } from './pose.js';
@@ -15,6 +18,7 @@ const smooth = createVectorSmoother(SENSOR.smoothingMs);
 let stabilize = createAdviceStabilizer(ADVICE.holdMs);
 let startedAt = 0;
 let zoom = ZOOM.min;
+let rearCameras = [];
 
 ui.setActiveMode(modeKey);
 ui.setActiveZoom(zoom);
@@ -30,6 +34,27 @@ ui.el.zoomButtons.forEach((btn) => {
   btn.addEventListener('click', () => applyZoom(Number(btn.dataset.zoom)));
 });
 enablePinchZoom(ui.el.video, ZOOM, () => zoom, applyZoom);
+
+/** 初回のgetUserMedia許可後に呼ぶ。背面カメラが2台以上あるときだけ切替チップを出す */
+async function refreshLensOptions() {
+  rearCameras = await listRearCameras();
+  ui.setLensOptions(rearCameras, currentDeviceId(ui.el.video));
+}
+
+ui.el.lensSwitch.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-device-id]');
+  if (!btn) return;
+  const deviceId = btn.dataset.deviceId;
+  if (deviceId === currentDeviceId(ui.el.video)) return;
+  try {
+    await switchCamera(ui.el.video, deviceId);
+    applyZoom(ZOOM.min); // レンズ切替時はデジタルズームを1.0xにリセットする
+    ui.setActiveLens(rearCameras, deviceId);
+  } catch (err) {
+    console.error(err);
+    ui.showToast('レンズを切り替えられませんでした');
+  }
+});
 
 // 骨格検出は任意の拡張機能として扱う: 読み込みはカメラ・センサの起動を待たず裏で進め、
 // 失敗したり間に合わなくても、傾きガイドだけで引き続き使えるようにする。
@@ -94,6 +119,7 @@ ui.el.start.addEventListener('click', async () => {
     ui.showCameraScreen();
     startedAt = performance.now();
     requestAnimationFrame(tick);
+    refreshLensOptions().catch((err) => console.error('カメラ一覧の取得に失敗しました', err));
   } catch (err) {
     console.error(err);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
