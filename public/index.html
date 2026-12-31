@@ -31,7 +31,30 @@
 
       <!-- 背面カメラが2台以上見つかったときだけ main.js が表示する -->
       <div id="lens-switch" role="group" aria-label="レンズ切替" hidden></div>
-      <p id="lens-label" hidden></p>
+      <button id="lens-settings-toggle" type="button" aria-label="レンズ設定" hidden>⚙️</button>
+
+      <div id="lens-panel" hidden>
+        <div id="lens-panel-backdrop"></div>
+        <div id="lens-panel-sheet" role="dialog" aria-modal="true" aria-label="レンズ設定">
+          <div id="lens-panel-header">
+            <h2>レンズ設定</h2>
+            <button id="lens-panel-close" type="button" aria-label="閉じる">✕</button>
+          </div>
+          <div id="lens-panel-list"></div>
+          <div id="lens-panel-footer">
+            <button id="lens-panel-reset" type="button">初期状態に戻す</button>
+          </div>
+        </div>
+      </div>
+      <datalist id="lens-label-presets">
+        <option value="0.6x"></option>
+        <option value="1.0x"></option>
+        <option value="2.0x"></option>
+        <option value="3.0x"></option>
+        <option value="超広角"></option>
+        <option value="広角"></option>
+        <option value="望遠"></option>
+      </datalist>
 
       <div id="level" aria-hidden="true">
         <div id="level-target"></div>

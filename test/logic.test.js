@@ -5,7 +5,21 @@ import { createAdviceStabilizer, getAdvice } from '../public/js/advice.js';
 import { visibleRect, zoomRect } from '../public/js/camera.js';
 import { analyzeComposition } from '../public/js/composition.js';
 import { MODES } from '../public/js/config.js';
+import {
+  applyOrder, buildLensView, clearSettings, loadSettings, materializeDefaults, moveInOrder, saveSettings,
+  updateDeviceSetting,
+} from '../public/js/lensSettings.js';
 import { zoomFromPinch } from '../public/js/zoom.js';
+
+/** localStorage互換の簡易インメモリstorage(テスト用) */
+function fakeStorage() {
+  const data = new Map();
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
 
 /** index: {x, y, visibility} の形でランドマークを組み立てる(他は未検出扱い) */
 const landmarks = (points) => {
@@ -193,4 +207,80 @@ test('ピンチズームの倍率計算: 範囲にクランプされる', () => 
   near(zoomFromPinch(1, 100, 200, range), 2); // 間隔2倍 → ズーム2倍
   assert.equal(zoomFromPinch(1, 100, 1000, range), 3); // 上限クランプ
   assert.equal(zoomFromPinch(2, 100, 10, range), 1); // 下限クランプ
+});
+
+test('レンズ設定の保存・復元・リセット', () => {
+  const storage = fakeStorage();
+  assert.deepEqual(loadSettings(storage), {});
+  const s1 = updateDeviceSetting({}, 'a', { label: '広角', favorite: true, order: 1 });
+  saveSettings(s1, storage);
+  assert.deepEqual(loadSettings(storage), s1);
+  clearSettings(storage);
+  assert.deepEqual(loadSettings(storage), {});
+});
+
+test('レンズ設定: 壊れたJSONは安全に無視する', () => {
+  const storage = fakeStorage();
+  storage.setItem('shooting-advisor.lensSettings.v1', '{not json');
+  assert.deepEqual(loadSettings(storage), {});
+});
+
+test('buildLensView: 初回起動は先頭defaultFavoriteCount件だけがお気に入りになる', () => {
+  const cameras = [
+    { deviceId: 'a', label: 'cam a' }, { deviceId: 'b', label: 'cam b' },
+    { deviceId: 'c', label: 'cam c' }, { deviceId: 'd', label: 'cam d' },
+  ];
+  const view = buildLensView(cameras, {}, 2);
+  assert.deepEqual(view.map((v) => v.favorite), [true, true, false, false]);
+  assert.deepEqual(view.map((v) => v.deviceId), ['a', 'b', 'c', 'd']); // order未指定はenumerateDevices順
+});
+
+test('buildLensView: 保存済み設定があれば初回起動扱いにならない(空のfavoriteも尊重する)', () => {
+  const cameras = [{ deviceId: 'a', label: 'cam a' }, { deviceId: 'b', label: 'cam b' }];
+  const settings = { a: { favorite: false, order: 0 } }; // ユーザーが明示的にオフにした
+  const view = buildLensView(cameras, settings, 2);
+  assert.equal(view.find((v) => v.deviceId === 'a').favorite, false);
+  assert.equal(view.find((v) => v.deviceId === 'b').favorite, false); // 未設定だが初回起動ではないのでfalseのまま
+});
+
+test('buildLensView: 現在の一覧にないdeviceIdの保存設定は無視される', () => {
+  const cameras = [{ deviceId: 'a', label: 'cam a' }];
+  const settings = { stale: { favorite: true, order: 0 }, a: { favorite: true, order: 1, label: 'X' } };
+  const view = buildLensView(cameras, settings);
+  assert.equal(view.length, 1);
+  assert.equal(view[0].label, 'X');
+});
+
+test('buildLensView: orderで並び替えられる', () => {
+  const cameras = [{ deviceId: 'a', label: '' }, { deviceId: 'b', label: '' }];
+  const settings = { a: { order: 5 }, b: { order: 1 } };
+  const view = buildLensView(cameras, settings);
+  assert.deepEqual(view.map((v) => v.deviceId), ['b', 'a']);
+});
+
+test('moveInOrder: 上下に1つ動かす(端では動かない)', () => {
+  assert.deepEqual(moveInOrder(['a', 'b', 'c'], 'b', 'up'), ['b', 'a', 'c']);
+  assert.deepEqual(moveInOrder(['a', 'b', 'c'], 'b', 'down'), ['a', 'c', 'b']);
+  assert.deepEqual(moveInOrder(['a', 'b', 'c'], 'a', 'up'), ['a', 'b', 'c']); // 先頭はこれ以上上に動かない
+  assert.deepEqual(moveInOrder(['a', 'b', 'c'], 'c', 'down'), ['a', 'b', 'c']); // 末尾はこれ以上下に動かない
+});
+
+test('applyOrder: 並び順配列をsettingsのorderへ反映する', () => {
+  const next = applyOrder({}, ['b', 'a']);
+  assert.equal(next.b.order, 0);
+  assert.equal(next.a.order, 1);
+});
+
+test('materializeDefaults: 初回のお気に入りを確定させ、後から1台変更しても他が巻き添えで消えない', () => {
+  const cameras = [
+    { deviceId: 'a', label: '' }, { deviceId: 'b', label: '' },
+    { deviceId: 'c', label: '' }, { deviceId: 'd', label: '' },
+  ];
+  let settings = materializeDefaults(buildLensView(cameras, {}, 2)); // a,bが初回お気に入り
+  assert.deepEqual(settings, { a: { favorite: true }, b: { favorite: true }, c: { favorite: false }, d: { favorite: false } });
+
+  // dだけお気に入りに追加しても、既にisFirstRunではないのでa,bはそのまま残る
+  settings = updateDeviceSetting(settings, 'd', { favorite: true });
+  const view = buildLensView(cameras, settings, 2);
+  assert.deepEqual(view.filter((v) => v.favorite).map((v) => v.deviceId), ['a', 'b', 'd']);
 });

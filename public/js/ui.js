@@ -6,6 +6,12 @@ export const el = {
   modeButtons: Array.from(document.querySelectorAll('#mode-switch button')),
   zoomButtons: Array.from(document.querySelectorAll('#zoom-switch button')),
   lensSwitch: $('lens-switch'),
+  lensSettingsToggle: $('lens-settings-toggle'),
+  lensPanel: $('lens-panel'),
+  lensPanelBackdrop: $('lens-panel-backdrop'),
+  lensPanelClose: $('lens-panel-close'),
+  lensPanelList: $('lens-panel-list'),
+  lensPanelReset: $('lens-panel-reset'),
 };
 const overlay = $('overlay');
 const level = $('level');
@@ -13,7 +19,6 @@ const levelCurrent = $('level-current');
 const adviceEl = $('advice');
 const debug = $('debug');
 const toast = $('toast');
-const lensLabel = $('lens-label');
 
 export function showCameraScreen() {
   $('start-screen').hidden = true;
@@ -67,34 +72,59 @@ export function setActiveZoom(zoom) {
   el.zoomButtons.forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.zoom) - zoom) < 0.01)));
 }
 
-/** 背面カメラが2台以上あるときだけ、C0/C1/... のチップを表示する */
-export function setLensOptions(cameras, activeDeviceId) {
+/** 背面カメラが2台以上あるときだけ、お気に入りレンズのボタンと設定ボタンを表示する */
+export function setLensSettingsAvailable(available) {
+  el.lensSettingsToggle.hidden = !available;
+}
+
+/** お気に入り(favorite:true)のレンズだけを、撮影画面のボタンとして表示する */
+export function renderLensSwitch(view, activeDeviceId) {
+  const favorites = view.filter((v) => v.favorite);
   el.lensSwitch.innerHTML = '';
-  const show = cameras.length >= 2;
-  el.lensSwitch.hidden = !show;
-  if (!show) {
-    lensLabel.hidden = true;
-    el.lensButtons = [];
-    return;
-  }
-  el.lensButtons = cameras.map((cam, i) => {
+  el.lensSwitch.hidden = favorites.length === 0;
+  el.lensSwitchButtons = favorites.map((v) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.dataset.deviceId = cam.deviceId;
-    btn.textContent = `C${i}`;
-    btn.setAttribute('aria-pressed', String(cam.deviceId === activeDeviceId));
+    btn.dataset.deviceId = v.deviceId;
+    btn.textContent = v.label;
+    btn.setAttribute('aria-pressed', String(v.deviceId === activeDeviceId));
     el.lensSwitch.appendChild(btn);
     return btn;
   });
-  setActiveLens(cameras, activeDeviceId);
 }
 
-/** デバッグ用に、現在選択中のレンズの生ラベルを表示する */
-export function setActiveLens(cameras, activeDeviceId) {
-  el.lensButtons?.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deviceId === activeDeviceId)));
-  const active = cameras.find((c) => c.deviceId === activeDeviceId);
-  lensLabel.hidden = !active;
-  if (active) lensLabel.textContent = active.label || '(ラベルなし)';
+export function setActiveLensSwitch(activeDeviceId) {
+  el.lensSwitchButtons?.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.deviceId === activeDeviceId)));
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** レンズ設定パネルの全行を再描画する(トグル・並び替え・名前変更のたびに呼ぶ) */
+export function renderLensPanel(view, activeDeviceId) {
+  el.lensPanelList.innerHTML = view.map((v) => `
+    <div class="lens-row${v.deviceId === activeDeviceId ? ' is-active' : ''}" data-device-id="${escapeHtml(v.deviceId)}">
+      <div class="lens-row-top">
+        <span class="lens-row-raw">${escapeHtml(v.rawLabel || '(ラベルなし)')}</span>
+        <button type="button" class="lens-test" data-action="test">試す</button>
+      </div>
+      <div class="lens-row-bottom">
+        <input type="text" class="lens-label-input" data-action="label" list="lens-label-presets" value="${escapeHtml(v.label)}">
+        <button type="button" class="lens-fav" data-action="favorite" aria-pressed="${v.favorite}">★</button>
+        <button type="button" class="lens-up" data-action="up">↑</button>
+        <button type="button" class="lens-down" data-action="down">↓</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+export function openLensPanel() {
+  el.lensPanel.hidden = false;
+}
+
+export function closeLensPanel() {
+  el.lensPanel.hidden = true;
 }
 
 export function toggleDebug() {

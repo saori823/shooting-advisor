@@ -64,12 +64,41 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 }
 #lens-switch button[aria-pressed="true"] { background: #fff; color: #000; }
 
-#lens-label {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom) + 324px);
-  padding: 4px 10px; border-radius: 8px; background: var(--panel);
-  font-size: 11px; white-space: nowrap; max-width: 80vw; overflow: hidden; text-overflow: ellipsis;
+#lens-settings-toggle {
+  position: absolute; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 28px);
+  min-width: 56px; min-height: 48px;
+  border: 1px solid rgb(255 255 255 / .5); border-radius: 10px; background: var(--panel); font-size: 18px;
 }
+
+#lens-panel { position: absolute; inset: 0; pointer-events: auto; }
+#lens-panel-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .6); }
+#lens-panel-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 80vh;
+  background: #141414; border-radius: 16px 16px 0 0;
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
+  display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+}
+#lens-panel-header { display: flex; align-items: center; justify-content: space-between; }
+#lens-panel-header h2 { font-size: 1.1rem; }
+#lens-panel-close { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--panel); font-size: 16px; }
+#lens-panel-list { display: flex; flex-direction: column; gap: 10px; }
+.lens-row { background: rgb(255 255 255 / .06); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.lens-row.is-active { outline: 2px solid var(--ok); }
+.lens-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lens-row-raw { font-size: 11px; color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lens-test { flex-shrink: 0; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--panel); color: #fff; font-size: 12px; }
+.lens-row-bottom { display: flex; align-items: center; gap: 6px; }
+.lens-label-input {
+  flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border-radius: 8px;
+  border: 1px solid rgb(255 255 255 / .3); background: #000; color: #fff; font-size: 14px;
+}
+.lens-fav, .lens-up, .lens-down {
+  flex-shrink: 0; min-width: 36px; min-height: 36px;
+  border: 0; border-radius: 8px; background: var(--panel); color: #fff; font-size: 15px;
+}
+.lens-fav[aria-pressed="true"] { background: var(--adjust); color: #000; }
+#lens-panel-footer { display: flex; justify-content: center; }
+#lens-panel-reset { min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: rgb(255 157 138 / .2); color: #ff9d8a; font-size: 13px; }
 
 /* 水準器: 白の破線=目標の水平線 / 色付き実線=実際の水平方向 */
 #level { position: absolute; left: 14%; right: 14%; top: 50%; height: 0; }

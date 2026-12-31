@@ -6,6 +6,10 @@ import {
   resumeCamera, startCamera, switchCamera, visibleRect, zoomRect,
 } from './camera.js';
 import { analyzeComposition } from './composition.js';
+import {
+  applyOrder, buildLensView, clearSettings, loadSettings, materializeDefaults, moveInOrder, saveSettings,
+  updateDeviceSetting,
+} from './lensSettings.js';
 import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
 import { getLatestLandmarks, isPoseAvailable, loadPoseLandmarker, pollPose } from './pose.js';
 import { getLatestOrientation, startSensor } from './sensor.js';
@@ -19,6 +23,8 @@ let stabilize = createAdviceStabilizer(ADVICE.holdMs);
 let startedAt = 0;
 let zoom = ZOOM.min;
 let rearCameras = [];
+let lensSettings = loadSettings();
+let lensView = [];
 
 ui.setActiveMode(modeKey);
 ui.setActiveZoom(zoom);
@@ -35,25 +41,91 @@ ui.el.zoomButtons.forEach((btn) => {
 });
 enablePinchZoom(ui.el.video, ZOOM, () => zoom, applyZoom);
 
-/** 初回のgetUserMedia許可後に呼ぶ。背面カメラが2台以上あるときだけ切替チップを出す */
-async function refreshLensOptions() {
-  rearCameras = await listRearCameras();
-  ui.setLensOptions(rearCameras, currentDeviceId(ui.el.video));
+/** カメラ一覧・設定から表示用の配列を作り直し、撮影画面のボタンと設定パネルの両方を再描画する */
+function rebuildLensView() {
+  lensView = buildLensView(rearCameras, lensSettings);
+  const active = currentDeviceId(ui.el.video);
+  // 背面カメラが1台だけなら切替自体が意味を持たないので、ボタンは出さない
+  ui.renderLensSwitch(rearCameras.length >= 2 ? lensView : [], active);
+  ui.renderLensPanel(lensView, active);
 }
 
-ui.el.lensSwitch.addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-device-id]');
-  if (!btn) return;
-  const deviceId = btn.dataset.deviceId;
+/** 設定の変更を即座に保存し、表示に反映する */
+function persistLensSettings() {
+  saveSettings(lensSettings);
+  rebuildLensView();
+}
+
+/** 初回のgetUserMedia許可後に呼ぶ。背面カメラが2台以上あるときだけ切替UIを出す */
+async function refreshLensOptions() {
+  rearCameras = await listRearCameras();
+  ui.setLensSettingsAvailable(rearCameras.length >= 2);
+  if (Object.keys(lensSettings).length === 0 && rearCameras.length > 0) {
+    // 初回起動: その場で計算されただけの「お気に入り」を、後から1台だけ変更しても巻き添えが
+    // 起きないよう確定保存する(labelやorderは引き続き動的に計算されるフォールバックのままでよい)
+    lensSettings = materializeDefaults(buildLensView(rearCameras, lensSettings));
+    saveSettings(lensSettings);
+  }
+  rebuildLensView();
+}
+
+/** お気に入りボタン・設定パネルの「試す」どちらからも使う、実際のレンズ切り替え */
+async function selectLens(deviceId) {
   if (deviceId === currentDeviceId(ui.el.video)) return;
   try {
     await switchCamera(ui.el.video, deviceId);
     applyZoom(ZOOM.min); // レンズ切替時はデジタルズームを1.0xにリセットする
-    ui.setActiveLens(rearCameras, deviceId);
+    const active = currentDeviceId(ui.el.video);
+    ui.setActiveLensSwitch(active);
+    ui.renderLensPanel(lensView, active);
   } catch (err) {
     console.error(err);
     ui.showToast('レンズを切り替えられませんでした');
   }
+}
+
+ui.el.lensSwitch.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-device-id]');
+  if (btn) selectLens(btn.dataset.deviceId);
+});
+
+ui.el.lensSettingsToggle.addEventListener('click', () => ui.openLensPanel());
+ui.el.lensPanelClose.addEventListener('click', () => ui.closeLensPanel());
+ui.el.lensPanelBackdrop.addEventListener('click', () => ui.closeLensPanel());
+
+ui.el.lensPanelReset.addEventListener('click', () => {
+  clearSettings();
+  lensSettings = {};
+  rebuildLensView();
+});
+
+ui.el.lensPanelList.addEventListener('click', (e) => {
+  const row = e.target.closest('.lens-row');
+  if (!row) return;
+  const deviceId = row.dataset.deviceId;
+  const action = e.target.dataset.action;
+
+  if (action === 'test') {
+    selectLens(deviceId);
+  } else if (action === 'favorite') {
+    const current = lensView.find((v) => v.deviceId === deviceId)?.favorite ?? false;
+    lensSettings = updateDeviceSetting(lensSettings, deviceId, { favorite: !current });
+    persistLensSettings();
+  } else if (action === 'up' || action === 'down') {
+    const orderedIds = lensView.map((v) => v.deviceId);
+    lensSettings = applyOrder(lensSettings, moveInOrder(orderedIds, deviceId, action));
+    persistLensSettings();
+  }
+});
+
+// labelの保存はchangeイベント(フォーカスが外れた時)にする。inputだと毎打鍵で再描画してしまい入力中にフォーカスが切れる
+ui.el.lensPanelList.addEventListener('change', (e) => {
+  if (e.target.dataset.action !== 'label') return;
+  const deviceId = e.target.closest('.lens-row')?.dataset.deviceId;
+  if (!deviceId) return;
+  const value = e.target.value.trim();
+  lensSettings = updateDeviceSetting(lensSettings, deviceId, { label: value || undefined });
+  persistLensSettings();
 });
 
 // 骨格検出は任意の拡張機能として扱う: 読み込みはカメラ・センサの起動を待たず裏で進め、
