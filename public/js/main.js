@@ -7,7 +7,7 @@ import {
 } from './camera.js';
 import { analyzeComposition } from './composition.js';
 import { anglesFromUp, createVectorSmoother, upVector } from './orientation.js';
-import { getLatestLandmarks, loadPoseLandmarker, pollPose } from './pose.js';
+import { getLatestLandmarks, isPoseAvailable, loadPoseLandmarker, pollPose } from './pose.js';
 import { getLatestOrientation, startSensor } from './sensor.js';
 import * as ui from './ui.js';
 import { enablePinchZoom } from './zoom.js';
@@ -67,19 +67,25 @@ const EMPTY_COMPOSITION = {
   hasPerson: null, topMargin: null, bottomMargin: null, heightRatio: null, shoulderTilt: null, chinUp: null,
 };
 
+/** 骨格検出まわりで何が起きても(推論失敗・想定外の例外)、傾きガイドの描画は止めない */
 function computeComposition(now) {
-  if (!poseReady) return EMPTY_COMPOSITION;
-  const video = ui.el.video;
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  if (!vw || !vh) return EMPTY_COMPOSITION;
+  if (!poseReady || !isPoseAvailable()) return EMPTY_COMPOSITION;
+  try {
+    const video = ui.el.video;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return EMPTY_COMPOSITION;
 
-  pollPose(video, now);
-  const landmarks = getLatestLandmarks();
-  // 画面に実際に見えている範囲(ズーム込み)に合わせて座標を解釈する
-  const rect = zoomRect(visibleRect(vw, vh, video.clientWidth, video.clientHeight), zoom);
+    pollPose(video, now);
+    const landmarks = getLatestLandmarks();
+    // 画面に実際に見えている範囲(ズーム込み)に合わせて座標を解釈する
+    const rect = zoomRect(visibleRect(vw, vh, video.clientWidth, video.clientHeight), zoom);
 
-  return analyzeComposition(landmarks, vw, vh, rect, modeKey);
+    return analyzeComposition(landmarks, vw, vh, rect, modeKey);
+  } catch (err) {
+    console.error('構図解析でエラーが発生しました(傾きガイドのみで継続します)', err);
+    return EMPTY_COMPOSITION;
+  }
 }
 
 function tick(now) {

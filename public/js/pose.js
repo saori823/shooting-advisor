@@ -39,6 +39,11 @@ export function pollPose(video, now) {
   try {
     const result = landmarker.detectForVideo(video, now);
     latest = result.landmarks?.[0] ?? null;
+  } catch (err) {
+    // 端末によっては推論が失敗することがある。ここで止めずに、以降は骨格検出なしで継続する
+    console.error('骨格検出の推論に失敗しました(以降は傾きガイドのみで継続します)', err);
+    landmarker = null;
+    latest = null;
   } finally {
     busy = false;
   }
@@ -46,3 +51,6 @@ export function pollPose(video, now) {
 
 /** @returns {Array|null} 直近の推論結果(33点の正規化ランドマーク、検出なしは null) */
 export const getLatestLandmarks = () => latest;
+
+/** @returns {boolean} 骨格検出が(読み込み済みで、かつ壊れていない状態で)使える状態か */
+export const isPoseAvailable = () => !!landmarker;
